@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e17">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CryptoScope Mobile">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>CryptoScope Mobile</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0a0e17; --bg2:#0d1322; --card:rgba(255,255,255,.045); --card-br:rgba(255,255,255,.09);
+    --text:#e8ecf4; --muted:#8b94a7; --accent:#6d7cff; --accent2:#00d4ff;
+    --green:#22c55e; --red:#ef4444;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    font-family:'Inter',sans-serif; background:var(--bg); color:var(--text);
+    min-height:100vh; overflow-x:hidden;
+  }
+  /* фоновые светящиеся пятна */
+  .glow{position:fixed;border-radius:50%;filter:blur(120px);opacity:.16;z-index:0;pointer-events:none}
+  .glow.g1{width:520px;height:520px;background:#6d7cff;top:-180px;left:-120px;animation:drift 18s ease-in-out infinite alternate}
+  .glow.g2{width:420px;height:420px;background:#00d4ff;bottom:-160px;right:-100px;animation:drift 22s ease-in-out infinite alternate-reverse}
+  @keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(60px,40px) scale(1.15)}}
+
+  .wrap{max-width:1100px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 16px 0;position:relative;z-index:1}
+
+  header{padding:28px 0 8px;display:flex;align-items:center;gap:14px;animation:fadeDown .6s ease both}
+  .logo{width:44px;height:44px;border-radius:13px;background:linear-gradient(135deg,#6d7cff,#00d4ff);
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:19px;color:#fff;
+    box-shadow:0 0 24px rgba(109,124,255,.45)}
+  h1{font-size:22px;font-weight:800;letter-spacing:-.5px}
+  h1 span{background:linear-gradient(90deg,#6d7cff,#00d4ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .live{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 1.8s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}70%{box-shadow:0 0 0 8px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+
+  nav{display:flex;gap:8px;margin:18px 0 22px;background:var(--card);border:1px solid var(--card-br);
+    border-radius:16px;padding:6px;width:max-content;max-width:100%;animation:fadeDown .7s ease both}
+  nav button{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:600;font-size:14px;
+    padding:10px 20px;border-radius:12px;cursor:pointer;transition:.25s;white-space:nowrap}
+  nav button:hover{color:var(--text)}
+  nav button.active{background:linear-gradient(135deg,#6d7cff,#00d4ff);color:#fff;box-shadow:0 4px 18px rgba(109,124,255,.35)}
+
+  .panel{display:none}
+  .panel.on{display:block;animation:rise .45s ease both}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  @keyframes fadeDown{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:none}}
+
+  .search{position:relative;margin-bottom:16px;animation:rise .5s .05s ease both}
+  .search input{width:100%;padding:14px 16px 14px 44px;border-radius:14px;border:1px solid var(--card-br);
+    background:var(--card);color:var(--text);font:inherit;font-size:15px;outline:none;transition:.25s}
+  .search input:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(109,124,255,.15)}
+  .search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);opacity:.5}
+
+  .table{width:100%;border-collapse:separate;border-spacing:0 8px}
+  .table th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);
+    text-align:left;padding:0 14px 6px;cursor:pointer;user-select:none;white-space:nowrap}
+  .table th:hover{color:var(--text)}
+  .table th .arr{opacity:.7;margin-left:3px}
+  .row{background:var(--card);border:1px solid var(--card-br);transition:.2s;cursor:pointer;animation:rise .4s ease both}
+  .row td{padding:13px 14px;font-size:14px}
+  .row tr:first-child td, .row:first-child td{border-top:1px solid var(--card-br)}
+  .row:hover{background:rgba(109,124,255,.10);transform:translateX(4px)}
+  .row.sel{background:rgba(109,124,255,.16);border-color:var(--accent)}
+  .coin{display:flex;align-items:center;gap:11px;font-weight:600}
+  .av{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:11px;font-weight:800;color:#fff;flex-shrink:0}
+  .sub{color:var(--muted);font-size:12px;font-weight:400}
+  .pos{color:var(--green);font-weight:600}.neg{color:var(--red);font-weight:600}
+  .price{font-variant-numeric:tabular-nums;font-weight:600;transition:color .3s}
+  .flash-up{animation:fu .9s ease}.flash-down{animation:fd .9s ease}
+  @keyframes fu{0%{color:var(--green);text-shadow:0 0 12px rgba(34,197,94,.7)}100%{}}
+  @keyframes fd{0%{color:var(--red);text-shadow:0 0 12px rgba(239,68,68,.7)}100%{}}
+
+  .detail{background:var(--card);border:1px solid var(--card-br);border-radius:18px;padding:20px;
+    margin-bottom:18px;animation:rise .45s ease both}
+  .dhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:4px}
+  .dhead .nm{font-size:20px;font-weight:800}
+  .dprice{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+  .ranges{display:flex;gap:6px;margin:14px 0;flex-wrap:wrap}
+  .ranges button{border:1px solid var(--card-br);background:transparent;color:var(--muted);font:inherit;
+    font-size:12.5px;font-weight:600;padding:7px 14px;border-radius:10px;cursor:pointer;transition:.2s}
+  .ranges button:hover{color:var(--text);border-color:var(--accent)}
+  .ranges button.active{background:rgba(109,124,255,.2);border-color:var(--accent);color:#fff}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:14px}
+  .stat{background:rgba(255,255,255,.03);border:1px solid var(--card-br);border-radius:12px;padding:10px 12px;
+    transition:.25s}
+  .stat:hover{transform:translateY(-3px);border-color:var(--accent)}
+  .stat .l{font-size:11px;color:var(--muted);margin-bottom:3px}
+  .stat .v{font-weight:700;font-variant-numeric:tabular-nums}
+  .chartbox{position:relative;height:280px}
+
+  /* акции */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+  .stock{background:var(--card);border:1px solid var(--card-br);border-radius:16px;padding:14px;cursor:pointer;
+    transition:.25s;animation:rise .4s ease both}
+  .stock:hover{transform:translateY(-4px);border-color:var(--accent);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .stock.sel{border-color:var(--accent);background:rgba(109,124,255,.14)}
+  .stock .tk{font-weight:800;font-size:15px}
+  .stock .cn{color:var(--muted);font-size:11.5px;height:30px;overflow:hidden;margin-top:2px}
+  .stock .pr{font-weight:700;font-variant-numeric:tabular-nums;margin-top:8px;font-size:15px}
+  .skel{background:linear-gradient(90deg,rgba(255,255,255,.05),rgba(255,255,255,.12),rgba(255,255,255,.05));
+    background-size:200% 100%;animation:shim 1.4s infinite;border-radius:6px;color:transparent;height:16px}
+  @keyframes shim{from{background-position:200% 0}to{background-position:-200% 0}}
+
+  /* конвертер */
+  .conv{background:var(--card);border:1px solid var(--card-br);border-radius:18px;padding:22px;max-width:560px;
+    margin:0 auto 18px;animation:rise .45s ease both}
+  .field{margin-bottom:14px}
+  .field label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px;font-weight:600}
+  .frow{display:flex;gap:10px}
+  .frow input,.frow select{flex:1;padding:13px 14px;border-radius:12px;border:1px solid var(--card-br);
+    background:rgba(0,0,0,.25);color:var(--text);font:inherit;font-size:15px;outline:none;transition:.25s;min-width:0}
+  .frow select{flex:1.3;cursor:pointer}
+  .frow input:focus,.frow select:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(109,124,255,.15)}
+  .swap{width:46px;height:46px;flex-shrink:0;align-self:flex-end;border-radius:12px;border:1px solid var(--card-br);
+    background:linear-gradient(135deg,#6d7cff,#00d4ff);color:#fff;font-size:18px;cursor:pointer;transition:.3s}
+  .swap:hover{transform:rotate(180deg)}
+  .result{text-align:center;padding:18px 0 6px}
+  .result .big{font-size:32px;font-weight:800;font-variant-numeric:tabular-nums;
+    background:linear-gradient(90deg,#6d7cff,#00d4ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .result .rate{color:var(--muted);font-size:13px;margin-top:6px}
+  .ctable{width:100%;border-collapse:collapse;font-size:13.5px}
+  .ctable td,.ctable th{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.06);text-align:left}
+  .ctable th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.07em}
+  .ctable tr{transition:.2s;animation:rise .4s ease both}
+  .ctable tr:hover{background:rgba(109,124,255,.07)}
+  .ctable td:nth-child(n+2){font-variant-numeric:tabular-nums;font-weight:600}
+
+  .err{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.4);color:#fca5a5;padding:14px 16px;
+    border-radius:12px;font-size:14px;margin-bottom:14px;animation:rise .3s ease}
+  .foot{color:var(--muted);font-size:12px;text-align:center;padding:26px 0 34px}
+  .updated{color:var(--muted);font-size:12px;margin-bottom:10px}
+
+  /* избранное, валюта, сравнение, портфель */
+  .cur-tgl{border:1px solid var(--card-br);background:var(--card);color:var(--text);font:inherit;font-weight:800;font-size:15px;width:42px;height:42px;border-radius:12px;cursor:pointer;transition:.25s;flex-shrink:0}
+  .cur-tgl:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 4px 14px rgba(109,124,255,.3)}
+  .favth{width:26px}
+  .star{background:none;border:0;cursor:pointer;font-size:15px;line-height:1;color:rgba(255,255,255,.22);transition:.2s;user-select:none;padding:2px}
+  .star:hover{color:#fbbf24;transform:scale(1.25)}
+  .star.on{color:#fbbf24;text-shadow:0 0 10px rgba(251,191,36,.65)}
+  .stock{position:relative}
+  .stock .star{position:absolute;top:10px;right:10px}
+  .padd{display:flex;gap:10px;flex-wrap:wrap}
+  .padd select,.padd input{flex:1;min-width:120px;padding:12px 14px;border-radius:12px;border:1px solid var(--card-br);background:rgba(0,0,0,.25);color:var(--text);font:inherit;font-size:14px;outline:none;transition:.25s}
+  .padd select:focus,.padd input:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(109,124,255,.15)}
+  .padd button{padding:12px 22px;border-radius:12px;border:0;background:linear-gradient(135deg,#6d7cff,#00d4ff);color:#fff;font:inherit;font-weight:700;cursor:pointer;transition:.25s;white-space:nowrap}
+  .padd button:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(109,124,255,.4)}
+  .xbtn{background:none;border:0;color:var(--muted);font-size:16px;cursor:pointer;transition:.2s;padding:4px 8px}
+  .xbtn:hover{color:var(--red);transform:scale(1.2)}
+
+    .mtag{font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);
+    border:1px solid var(--card-br);border-radius:8px;padding:3px 8px;margin-left:6px;vertical-align:2px}
+
+  @media(max-width:640px){
+    body{-webkit-tap-highlight-color:transparent}
+    button,.row,.star{touch-action:manipulation}
+    .wrap{padding-left:12px;padding-right:12px}
+    header{gap:10px;flex-wrap:wrap;row-gap:4px;padding:18px 0 6px}
+    .logo{width:38px;height:38px;border-radius:11px;font-size:17px}
+    h1{font-size:18px}
+    .mtag{font-size:8px;padding:2px 6px;vertical-align:1px}
+    .live{font-size:11px;gap:6px}
+    .dot{width:7px;height:7px}
+    .cur-tgl{width:38px;height:38px;font-size:14px}
+    nav{gap:5px;padding:5px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+    nav::-webkit-scrollbar{display:none}
+    nav button{flex:0 0 auto;padding:9px 13px;font-size:12.5px}
+    .search input{font-size:16px;padding:13px 14px 13px 40px;border-radius:13px}
+    .frow input,.frow select{font-size:16px;padding:12px;border-radius:11px}
+    .padd{flex-direction:column;gap:8px}
+    .padd select,.padd input{width:100%;flex:none;font-size:16px}
+    .padd button{width:100%;padding:13px;font-size:15px}
+    .table th{padding:0 8px 5px;font-size:10px}
+    .row td{padding:11px 8px;font-size:13px}
+    .coin{gap:9px}
+    .av{width:30px;height:30px;font-size:10px}
+    .table .hide-m{display:none}
+    .dprice{font-size:21px}
+    .dhead .nm{font-size:17px}
+    .detail{padding:14px;border-radius:16px}
+    .ranges button{padding:6px 10px;font-size:11.5px}
+    .chartbox{height:210px}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .stat{padding:9px 10px}
+    .grid{grid-template-columns:repeat(2,1fr);gap:10px}
+    .stock{padding:12px}
+    .stock .cn{font-size:10.5px;height:28px}
+    .stock .pr{font-size:14px}
+    .conv{padding:16px;border-radius:16px}
+    .result .big{font-size:26px}
+    .ctable td,.ctable th{padding:9px 8px;font-size:12.5px}
+    .swap{width:42px;height:42px}
+    .updated{font-size:11.5px}
+    .foot{padding:18px 0 calc(26px + env(safe-area-inset-bottom))}
+  }
+
+  /* ---------- АЛЕРТЫ, ТОСТ, ИСТОРИЯ ПОРТФЕЛЯ ---------- */
+  #toast{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);background:#161c2c;border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:12px 16px;z-index:99;display:none;max-width:92%;box-shadow:0 8px 30px rgba(0,0,0,.5);font-size:13.5px;cursor:pointer}
+  #toast.show{display:block;animation:toastIn .3s ease}
+  #toast .tt{font-weight:700;margin-bottom:2px}
+  @keyframes toastIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
+  #a-list .arow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+  #a-list .arow:last-child{border-bottom:none}
+  @media(max-width:640px){#a-form select,#a-form input{min-width:0}}
+  
+  /* --- фикс портфеля: таблица скроллится, числа не ломаются --- */
+  #port-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  #port-table{min-width:340px}
+  #port-table td:nth-child(n+3),#port-table th:nth-child(n+3){white-space:nowrap}
+  #port-table td:nth-child(2) .nm2{overflow-wrap:anywhere;word-break:break-word}
+  #port-table .xbtn{flex:none}
+  .stat .v{overflow-wrap:anywhere;word-break:break-word}
+  .stat .v .sub{display:inline-block;max-width:100%;overflow-wrap:anywhere}
+  @media(max-width:640px){
+    .stat{padding:9px 10px}
+    .stat .v{font-size:14px}
+    .stat .l{font-size:10px}
+    #port-table td,#port-table th{padding:9px 8px}
+  }
+</style>
+</head>
+<body>
+<div class="glow g1"></div><div class="glow g2"></div>
+<div class="wrap">
+  <header>
+    <div class="logo">CS</div>
+    <h1>Crypto<span>Scope</span><span class="mtag">Mobile</span></h1>
+    <div class="live"><span class="dot"></span><span id="upd">загрузка…</span></div>
+    <button id="cur-tgl" class="cur-tgl" title="Показывать в рублях">$</button>
+  </header>
+
+  <nav>
+    <button class="active" data-tab="crypto">Криптовалюты</button>
+    <button data-tab="stocks">Акции компаний</button>
+    <button data-tab="currency">Конвертер валют</button>
+    <button data-tab="compare">Сравнение</button>
+    <button data-tab="portfolio">Портфель</button>
+  </nav>
+
+  <!-- КРИПТА -->
+  <section class="panel on" id="p-crypto">
+    <div class="search">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#8b94a7" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input id="q" placeholder="Поиск монеты: bitcoin, eth, sol…">
+    </div>
+    <div id="crypto-err"></div>
+    <div class="detail" id="coin-detail" style="display:none"></div>
+    <table class="table">
+      <thead><tr>
+        <th class="favth"></th>
+        <th data-k="name">Монета</th>
+        <th data-k="current_price">Цена, $</th>
+        <th data-k="price_change_percentage_24h">24 ч</th>
+        <th class="hide-m" data-k="market_cap">Капитализация</th>
+        <th class="hide-m" data-k="total_volume">Объём 24 ч</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </section>
+
+  <!-- АКЦИИ -->
+  <section class="panel" id="p-stocks">
+    <div id="stocks-err"></div>
+    <div class="detail" id="stock-detail" style="display:none"></div>
+    <div class="updated" id="stock-upd">Данные Yahoo Finance. Цены могут приходить с задержкой до 15 минут.</div>
+    <div class="grid" id="stock-grid"></div>
+  </section>
+
+  <!-- ВАЛЮТЫ -->
+  <section class="panel" id="p-currency">
+    <div id="cur-err"></div>
+    <div class="conv">
+      <div class="field"><label>Сумма</label><div class="frow">
+        <input id="c-amt" type="number" value="100" min="0" step="any">
+      </div></div>
+      <div class="field"><label>Из</label><div class="frow">
+        <select id="c-from"></select>
+        <button class="swap" id="c-swap" title="Поменять валюты">⇄</button>
+        <select id="c-to"></select>
+      </div></div>
+      <div class="result">
+        <div class="big" id="c-res">—</div>
+        <div class="rate" id="c-rate"></div>
+      </div>
+    </div>
+    <div class="updated">Курс обновляется в реальном времени (источник — ExchangeRate-API). ЦБ-кросс-курсы, без биржевой наценки.</div>
+    <div class="detail" style="padding:6px 8px">
+      <table class="ctable" id="cur-table"></table>
+    </div>
+  </section>
+
+  <!-- СРАВНЕНИЕ -->
+  <section class="panel" id="p-compare">
+    <div id="cmp-err"></div>
+    <div class="conv">
+      <div class="field"><label>Монета 1</label><select id="cmp-a"></select></div>
+      <div class="field"><label>Монета 2</label><select id="cmp-b"></select></div>
+      <div class="ranges" id="cmp-ranges"></div>
+    </div>
+    <div class="detail">
+      <div class="updated" id="cmp-info">Выберите две монеты и период — увидите, кто вырос сильнее (в процентах от начала периода).</div>
+      <div class="chartbox"><canvas id="cmp-canvas"></canvas></div>
+    </div>
+  </section>
+
+  <!-- ПОРТФЕЛЬ -->
+  <section class="panel" id="p-portfolio">
+    <div id="port-err"></div>
+    <div class="detail" style="margin-bottom:16px">
+      <div class="nm2" style="margin-bottom:10px">🔔 Алерты на цену</div>
+      <div class="padd" id="a-form">
+        <select id="a-type"><option value="c">Криптовалюта</option><option value="s">Акция</option></select>
+        <select id="a-asset"></select>
+        <select id="a-dir"><option value="up">Выше</option><option value="down">Ниже</option></select>
+        <input id="a-price" type="number" min="0" step="any" placeholder="Цена">
+        <button id="a-add">Поставить</button>
+      </div>
+      <div id="a-list" style="margin-top:10px"></div>
+    </div>
+    <div class="stats" id="port-stats"></div>
+    <div class="detail" id="port-hist-box" style="margin-bottom:16px;display:none">
+      <div class="nm2" style="margin-bottom:10px">История портфеля</div>
+      <div class="chartbox" style="height:180px"><canvas id="port-hist-canvas"></canvas></div>
+      <div class="updated" id="port-hist-note">Замеры стоимости делаются автоматически каждые несколько часов — график наполнится по мере использования.</div>
+    </div>
+    <div class="conv" style="margin-bottom:16px">
+      <div class="padd">
+        <select id="p-type"><option value="c">Криптовалюта</option><option value="s">Акция</option></select>
+        <select id="p-asset"></select>
+        <input id="p-qty" type="number" min="0" step="any" placeholder="Количество">
+        <button id="p-add">Добавить</button>
+      </div>
+    </div>
+    <div class="detail" id="port-wrap" style="padding:6px 8px;overflow-x:auto;-webkit-overflow-scrolling:touch">
+      <table class="ctable" id="port-table"></table>
+    </div>
+    <div class="updated">Портфель, избранное и настройки хранятся только в вашем браузере и никуда не отправляются.</div>
+  </section>
+
+  <div class="foot">Данные: CoinGecko · Yahoo Finance · ExchangeRate-API. Избранное, портфель и настройки хранятся в вашем браузере. Приложение создано в образовательных целях и не является инвестиционной рекомендацией.</div>
+</div>
+
+<div id="toast"></div>
+<script>
+const CG='https://api.coingecko.com/api/v3';
+const YF='https://query1.finance.yahoo.com/v8/finance/chart/';
+const PROXIES=[u=>u, u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u), u=>'https://corsproxy.io/?url='+encodeURIComponent(u)];
+
+const STOCKS=[
+ ['AAPL','Apple'],['MSFT','Microsoft'],['GOOGL','Alphabet'],['AMZN','Amazon'],['NVDA','NVIDIA'],
+ ['META','Meta'],['TSLA','Tesla'],['NFLX','Netflix'],['AMD','AMD'],['INTC','Intel'],
+ ['MCD',"McDonald's"],['KO','Coca-Cola'],['NKE','Nike'],['DIS','Disney'],['BA','Boeing'],
+ ['SBUX','Starbucks'],['UBER','Uber'],['ABNB','Airbnb'],['SPOT','Spotify'],['V','Visa'],
+ ['MA','Mastercard'],['PFE','Pfizer'],['JNJ','Johnson & Johnson'],['JPM','JPMorgan'],['BRK-B','Berkshire Hathaway']
+];
+const CURRENCIES={
+ USD:'Доллар США',EUR:'Евро',RUB:'Российский рубль',GBP:'Фунт стерлингов',CHF:'Швейцарский франк',
+ CNY:'Китайский юань',JPY:'Японская иена',KZT:'Казахстанский тенге',TRY:'Турецкая лира',AED:'Дирхам ОАЭ',
+ INR:'Индийская рупия',KRW:'Южнокорейская вона',THB:'Тайский бат',SGD:'Сингапурский доллар',
+ AZN:'Азербайджанский манат',AMD:'Армянский драм',GEL:'Грузинский лари',BRL:'Бразильский реал',
+ CAD:'Канадский доллар',AUD:'Австралийский доллар'
+};
+const COLORS=['#6d7cff','#00d4ff','#a78bfa','#f472b6','#34d399','#fbbf24','#fb7185','#38bdf8'];
+
+/* ---------- КЭШ И СОХРАНЕНИЕ ---------- */
+function lsOk(){try{localStorage.setItem('cs_t','1');localStorage.removeItem('cs_t');return true}catch(e){return false}}
+const HAS_LS=lsOk();
+function cacheGet(key,ttl){
+  if(!HAS_LS)return null;
+  try{
+    const raw=localStorage.getItem('cs_c_'+key);if(!raw)return null;
+    const o=JSON.parse(raw);
+    if(ttl!==Infinity&&Date.now()-o.t>ttl)return null;
+    return o.d;
+  }catch(e){return null}
+}
+function cacheSet(key,data){
+  if(!HAS_LS)return;
+  try{localStorage.setItem('cs_c_'+key,JSON.stringify({t:Date.now(),d:data}))}catch(e){}
+}
+function loadJSON(k,dflt){if(!HAS_LS)return dflt;try{const v=JSON.parse(localStorage.getItem(k));return v==null?dflt:v}catch(e){return dflt}}
+function savePrefs(){
+  if(!HAS_LS)return;
+  try{localStorage.setItem('cs_prefs',JSON.stringify({tab:S.tab,coin:S.coinId||null,coinRange:S.coinRange,stock:S.stock,stockRange:S.stockRange,cur:S.cur,cmpA:S.cmpA,cmpB:S.cmpB,cmpRange:S.cmpRange}))}catch(e){}
+}
+function restorePrefs(){
+  if(!HAS_LS)return;
+  try{
+    const p=JSON.parse(localStorage.getItem('cs_prefs')||'null');
+    if(!p)return;
+    if(p.coinRange)S.coinRange=p.coinRange;
+    if(p.stockRange)S.stockRange=p.stockRange;
+    if(p.coin)S.pendCoin=p.coin;
+    if(p.stock)S.pendStock=p.stock;
+    if(p.cur==='usd'||p.cur==='rub')S.cur=p.cur;
+    if(p.cmpA)S.cmpA=p.cmpA;
+    if(p.cmpB)S.cmpB=p.cmpB;
+    if(p.cmpRange&&CG_RANGES[p.cmpRange])S.cmpRange=p.cmpRange;
+    if(p.tab&&['crypto','stocks','currency','compare','portfolio'].includes(p.tab)){
+      S.tab=p.tab;
+      document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x.dataset.tab===S.tab));
+      document.querySelectorAll('.panel').forEach(x=>x.classList.remove('on'));
+      $('#p-'+S.tab).classList.add('on');
+    }
+  }catch(e){}
+}
+function pruneCache(){
+  if(!HAS_LS)return;
+  try{
+    for(let i=localStorage.length-1;i>=0;i--){
+      const k=localStorage.key(i);
+      if(k&&k.indexOf('cs_c_')===0){
+        try{const o=JSON.parse(localStorage.getItem(k));if(Date.now()-o.t>172800000)localStorage.removeItem(k);}
+        catch(e){localStorage.removeItem(k);}
+      }
+    }
+  }catch(e){}
+}
+
+const S={crypto:[],prev:{},coin:null,coinId:null,coinRange:'30d',chart:null,stock:null,stockRange:'1M',stockData:{},rates:null,cFrom:'USD',cTo:'RUB',tab:'crypto',pendCoin:null,pendStock:null,
+  cur:'usd',favC:[],favS:[],port:[],cmpA:'bitcoin',cmpB:'ethereum',cmpRange:'30d',cmpChart:null,histChart:null,alerts:[],extra:{}};
+
+function $(s){return document.querySelector(s)}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function fmt(n,d){if(n==null||isNaN(n))return '—';
+  if(d!=null)return n.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
+  if(Math.abs(n)>=1000)return n.toLocaleString('ru-RU',{maximumFractionDigits:0});
+  if(Math.abs(n)>=1)return n.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
+  return n.toPrecision(4);}
+function fmtBig(n){if(n==null)return '—';const u=[['трлн',1e12],['млрд',1e9],['млн',1e6],['тыс',1e3]];
+  for(const [l,v] of u)if(Math.abs(n)>=v)return (n/v).toLocaleString('ru-RU',{maximumFractionDigits:1})+' '+l;return Math.round(n).toLocaleString('ru-RU');}
+function chg(p){if(p==null||isNaN(p))return '—';const c=p.toFixed(2);return `<span class="${p>=0?'pos':'neg'}">${p>=0?'+':''}${c}%</span>`;}
+function showErr(id,m){$('#'+id).innerHTML=m?`<div class="err">${m}</div>`:''}
+async function jget(u){const r=await fetch(u);if(!r.ok)throw new Error(u.split('/')[2]+' → HTTP '+r.status);return r.json();}
+async function fetchAny(u){let last;for(const p of PROXIES){try{return await jget(p(u))}catch(e){last=e}}throw last;}
+function setUpdated(t){$('#upd').textContent='данные: '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+(t?' '+t:'')}
+
+/* ---------- ВАЛЮТА ОТОБРАЖЕНИЯ $ / ₽ ---------- */
+function rateRub(){return (S.rates&&S.rates.RUB&&!isNaN(S.rates.RUB))?S.rates.RUB:null}
+function curSym(){return S.cur==='rub'?'₽':'$'}
+function pval(v){const r=rateRub();return (S.cur==='rub'&&r)?v*r:v}
+function pfmt(v){if(v==null||isNaN(v))return '—';return curSym()+fmt(pval(v))}
+function pbig(v){if(v==null)return '—';return curSym()+fmtBig(pval(v))}
+function updCurTgl(){
+  const b=$('#cur-tgl');b.textContent=S.cur==='rub'?'₽':'$';
+  b.title=S.cur==='rub'?'Показывать в долларах':'Показывать в рублях';
+}
+function rerenderAll(){
+  renderCrypto();renderStockGrid();
+  if(S.coinId)openCoin(S.coinId);
+  if(S.stock)openStock(S.stock);
+  renderPortfolio();
+}
+$('#cur-tgl').onclick=()=>{
+  S.cur=S.cur==='usd'?'rub':'usd';savePrefs();updCurTgl();
+  if(S.cur==='rub'&&!rateRub())ensureRates().then(rerenderAll);
+  rerenderAll();
+};
+async function ensureRates(){
+  if(S.rates)return S.rates;
+  const c=cacheGet('fx',3600000);
+  if(c&&c.rates){S.rates=c.rates;return S.rates}
+  const stale=cacheGet('fx',Infinity);
+  if(stale&&stale.rates){S.rates=stale.rates;return S.rates}
+  try{const d=await jget('https://open.er-api.com/v6/latest/USD');S.rates=d.rates;cacheSet('fx',d);return S.rates}
+  catch(e){return null}
+}
+
+/* ---------- ИЗБРАННОЕ ---------- */
+function loadFavs(){const f=loadJSON('cs_fav',{c:[],s:[]});S.favC=Array.isArray(f.c)?f.c:[];S.favS=Array.isArray(f.s)?f.s:[];}
+function saveFavs(){if(HAS_LS)try{localStorage.setItem('cs_fav',JSON.stringify({c:S.favC,s:S.favS}))}catch(e){}}
+function isFavC(id){return S.favC.includes(id)}
+function toggleFavC(id){const i=S.favC.indexOf(id);if(i>=0)S.favC.splice(i,1);else S.favC.push(id);saveFavs();if(S.coinId===id)openCoin(id);else renderCrypto();}
+function isFavS(t){return S.favS.includes(t)}
+function toggleFavS(t){const i=S.favS.indexOf(t);if(i>=0)S.favS.splice(i,1);else S.favS.push(t);saveFavs();if(S.stock===t)openStock(t);else renderStockGrid();}
+
+/* ---------- ВКЛАДКИ ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(x=>x.classList.remove('on'));
+  b.classList.add('active');$('#p-'+b.dataset.tab).classList.add('on');
+  S.tab=b.dataset.tab;savePrefs();
+  if(S.tab==='compare')renderCompare();
+  if(S.tab==='portfolio')renderPortfolio();
+});
+
+/* ---------- ГРАФИК ---------- */
+function drawChart(canvas,labels,vals){
+  const up=vals[vals.length-1]>=vals[0];
+  const col=up?'#22c55e':'#ef4444';
+  const ctx=canvas.getContext('2d');
+  const g=ctx.createLinearGradient(0,0,0,280);
+  g.addColorStop(0,col+'55');g.addColorStop(1,col+'00');
+  if(S.chart)S.chart.destroy();
+  S.chart=new Chart(canvas,{type:'line',data:{labels,datasets:[{data:vals,borderColor:col,borderWidth:2,
+    fill:true,backgroundColor:g,tension:.35,pointRadius:0,pointHoverRadius:5,pointHoverBackgroundColor:col}]},
+  options:{responsive:true,maintainAspectRatio:false,animation:{duration:700,easing:'easeOutQuart'},
+    plugins:{legend:{display:false},tooltip:{backgroundColor:'#161c2c',borderColor:'rgba(255,255,255,.15)',borderWidth:1,
+      callbacks:{label:c=>curSym()+fmt(c.parsed.y)}}},
+    scales:{x:{ticks:{color:'#8b94a7',maxTicksLimit:7,font:{size:11}},grid:{display:false}},
+      y:{ticks:{color:'#8b94a7',font:{size:11},callback:v=>fmt(v)},grid:{color:'rgba(255,255,255,.05)'}}}}});
+}
+
+/* ---------- КРИПТА ---------- */
+const CG_MARKETS_URL=CG+'/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1&sparkline=false&price_change_percentage=24h';
+async function loadCrypto(){
+  const c=cacheGet('markets',90000);
+  if(c){S.crypto=c;setUpdated('· CoinGecko · кэш');showErr('crypto-err');renderCrypto();afterCrypto();checkAlerts();return;}
+  try{
+    const d=await jget(CG_MARKETS_URL);
+    S.crypto=d;cacheSet('markets',d);setUpdated('· CoinGecko');showErr('crypto-err');renderCrypto();afterCrypto();checkAlerts();
+  }catch(e){
+    const stale=cacheGet('markets',Infinity);
+    if(stale){S.crypto=stale;renderCrypto();afterCrypto();checkAlerts();setUpdated('· сохранённые данные');showErr('crypto-err');return;}
+    showErr('crypto-err','Не удалось загрузить курсы криптовалют: '+e.message+'. CoinGecko иногда ограничивает частоту запросов — подождите минуту и обновите страницу.')}
+}
+function afterCrypto(){
+  if(S.pendCoin){const id=S.pendCoin;S.pendCoin=null;openCoin(id);}
+  renderCmpSelects();fillPortAssets();if(document.getElementById('a-asset')&&!document.getElementById('a-asset').options.length)fillAlertsAssets();
+  if(S.tab==='compare')renderCompare();
+  renderPortfolio();
+}
+function renderCrypto(){
+  const q=$('#q').value.toLowerCase().trim();
+  let list=S.crypto.filter(c=>!q||c.name.toLowerCase().includes(q)||c.symbol.toLowerCase().includes(q));
+  if(S.favC.length)list=[...list].sort((a,b)=>(isFavC(b.id)?1:0)-(isFavC(a.id)?1:0));
+  list=list.slice(0,50);
+  $('#tbody').innerHTML=list.map((c,i)=>{
+    const fl=S.prev[c.id]!=null&&S.prev[c.id]!==c.current_price?(c.current_price>S.prev[c.id]?'flash-up':'flash-down'):'';
+    S.prev[c.id]=c.current_price;
+    return `<tr class="row ${S.coin&&S.coin.id===c.id?'sel':''}" data-id="${c.id}" style="animation-delay:${i*22}ms" onclick="openCoin('${c.id}')">
+      <td><span class="star ${isFavC(c.id)?'on':''}" title="В избранное" onclick="event.stopPropagation();toggleFavC('${c.id}')">★</span></td>
+      <td><div class="coin"><div class="av" style="background:linear-gradient(135deg,${COLORS[i%COLORS.length]},${COLORS[(i+3)%COLORS.length]})">${esc(c.symbol.slice(0,3).toUpperCase())}</div>
+        <div><div>${esc(c.name)}</div><div class="sub">${esc(c.symbol.toUpperCase())}</div></div></div></td>
+      <td class="price ${fl}">${pfmt(c.current_price)}</td>
+      <td>${chg(c.price_change_percentage_24h)}</td>
+      <td class="hide-m">${pbig(c.market_cap)}</td>
+      <td class="hide-m">${pbig(c.total_volume)}</td></tr>`;
+  }).join('');
+}
+$('#q').addEventListener('input',renderCrypto);
+document.querySelectorAll('#p-crypto th').forEach(th=>th.onclick=()=>{
+  const k=th.dataset.k;if(!k)return;
+  S.crypto.sort((a,b)=>(a[k]>b[k]?1:-1)*(k==='name'?1:-1));renderCrypto();
+});
+const CG_RANGES={'24h':1,'7d':7,'30d':30,'3m':90,'1y':365};
+const CG_TTL={'24h':90000,'7d':600000,'30d':3600000,'3m':21600000,'1y':43200000};
+async function getCgChart(id,range){
+  const ck='cgchart_'+id+'_'+range;
+  let d=cacheGet(ck,CG_TTL[range]);
+  if(!d){try{d=await jget(`${CG}/coins/${id}/market_chart?vs_currency=usd&days=${CG_RANGES[range]}`);cacheSet(ck,d);}
+    catch(e){d=cacheGet(ck,Infinity);if(!d)throw e;}}
+  return d;
+}
+async function openCoin(id){
+  S.coin=S.crypto.find(c=>c.id===id)||{id};S.coinId=id;savePrefs();renderCrypto();
+  const box=$('#coin-detail');box.style.display='block';
+  box.innerHTML=`<div class="dhead"><div class="av" style="width:40px;height:40px;font-size:13px;background:linear-gradient(135deg,#6d7cff,#00d4ff)">…</div><div class="nm">Загрузка…</div></div><div class="skel" style="width:40%"></div>`;
+  box.scrollIntoView({behavior:'smooth',block:'start'});
+  try{
+    const c=S.crypto.find(x=>x.id===id)||await jget(CG+'/coins/markets?vs_currency=usd&ids='+id).then(a=>a[0]);
+    const d=await getCgChart(id,S.coinRange);
+    const prices=d.prices;
+    const labels=prices.map(p=>{const dt=new Date(p[0]);
+      return CG_RANGES[S.coinRange]===1?dt.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):dt.toLocaleDateString('ru-RU',{day:'2-digit',month:'short'});});
+    const vals=prices.map(p=>pval(p[1]));
+    const per=(prices[prices.length-1][1]/prices[0][1]-1)*100;
+    box.innerHTML=`<div class="dhead">
+      <div class="av" style="width:40px;height:40px;font-size:13px;background:linear-gradient(135deg,#6d7cff,#00d4ff)">${esc(c.symbol.slice(0,3).toUpperCase())}</div>
+      <div class="nm">${esc(c.name)}</div><span class="sub">${esc(c.symbol.toUpperCase())}</span>
+      <span class="star ${isFavC(c.id)?'on':''}" title="В избранное" style="font-size:20px;cursor:pointer" onclick="toggleFavC('${c.id}')">★</span>
+      <div class="dprice" style="margin-left:auto">${pfmt(c.current_price)} ${chg(per)}</div></div>
+      <div class="ranges">${Object.keys(CG_RANGES).map(r=>`<button data-r="${r}" class="${r===S.coinRange?'active':''}">${r}</button>`).join('')}</div>
+      <div class="chartbox"><canvas id="cc"></canvas></div>
+      <div class="stats">
+        <div class="stat"><div class="l">Капитализация</div><div class="v">${pbig(c.market_cap)}</div></div>
+        <div class="stat"><div class="l">Объём 24 ч</div><div class="v">${pbig(c.total_volume)}</div></div>
+        <div class="stat"><div class="l">Максимум 24 ч</div><div class="v">${pfmt(c.high_24h)}</div></div>
+        <div class="stat"><div class="l">Минимум 24 ч</div><div class="v">${pfmt(c.low_24h)}</div></div>
+        <div class="stat"><div class="l">Ранг</div><div class="v">#${c.market_cap_rank??'—'}</div></div>
+      </div>`;
+    box.querySelectorAll('.ranges button').forEach(b=>b.onclick=()=>{S.coinRange=b.dataset.r;savePrefs();openCoin(id)});
+    drawChart($('#cc'),labels,vals);
+  }catch(e){box.innerHTML=`<div class="dhead"><div class="nm">${esc(S.coin.symbol?S.coin.symbol.toUpperCase():'')}</div></div><div class="err">Не удалось загрузить график: ${esc(e.message)}</div>`;}
+}
+
+/* ---------- АКЦИИ ---------- */
+function avColor(t){let h=0;for(const ch of t)h=(h*31+ch.charCodeAt(0))%360;return `hsl(${h},65%,55%)`}
+const STOCK_TTL=600000; /* 10 минут */
+function stockOrder(){return S.favS.length?[...STOCKS].sort((a,b)=>(isFavS(b[0])?1:0)-(isFavS(a[0])?1:0)):STOCKS}
+function stockCardHTML(tk,data,i){
+  const ch=data&&data.prev?(data.price/data.prev-1)*100:null;
+  return `<div class="stock ${S.stock===tk?'sel':''}" data-t="${tk}" style="animation-delay:${i*30}ms" onclick="openStock('${tk}')">
+    <button class="star ${isFavS(tk)?'on':''}" title="В избранное" onclick="event.stopPropagation();toggleFavS('${tk}')">★</button>
+    <div class="tk">${esc(tk)}</div><div class="cn">${esc(data&&data.name||STOCKS.find(s=>s[0]===tk)[1])}</div>
+    <div class="pr">${data?pfmt(data.price):'<span class="skel">0000</span>'}</div>
+    <div>${data?chg(ch):'<span class="skel" style="display:inline-block;width:48px;height:13px"></span>'}</div></div>`;
+}
+function renderStockGrid(){
+  $('#stock-grid').innerHTML=stockOrder().map((s,i)=>stockCardHTML(s[0],S.stockData[s[0]],i)).join('');
+}
+function renderStockCard(tk,data){
+  const i=STOCKS.findIndex(s=>s[0]===tk);
+  const el=$('#stock-grid').querySelector(`[data-t="${tk}"]`);if(!el)return;
+  el.outerHTML=stockCardHTML(tk,data,Math.max(i,0));
+}
+function stockUpdated(allCached){
+  const t=new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  $('#stock-upd').textContent=allCached
+    ?'Данные из сохранённого кэша — экономим запросы. Автообновление каждые 10 минут.'
+    :'Обновлено в '+t+' · далее автообновление каждые 10 минут. Цены Yahoo Finance могут приходить с задержкой до 15 минут.';
+}
+async function loadStocks(){
+  renderStockGrid();
+  let fromCache=0,failed=0;
+  const jobs=STOCKS.map(async (s,i)=>{
+    const tk=s[0];
+    const cached=cacheGet('stock_'+tk,STOCK_TTL);
+    if(cached){fromCache++;S.stockData[tk]=cached;renderStockCard(tk,cached);return;}
+    await new Promise(r=>setTimeout(r,i*350));
+    try{
+      const d=await fetchAny(YF+tk+'?range=1d&interval=30m');
+      const m=d.chart.result[0].meta;
+      const data={price:m.regularMarketPrice,prev:m.chartPreviousClose,name:s[1]};
+      S.stockData[tk]=data;cacheSet('stock_'+tk,data);renderStockCard(tk,data);
+    }catch(e){
+      const stale=cacheGet('stock_'+tk,Infinity);
+      if(stale){S.stockData[tk]=stale;renderStockCard(tk,stale);return;}
+      failed++;
+      const el=$('#stock-grid').querySelector(`[data-t="${tk}"]`);
+      if(el)el.innerHTML=`<button class="star ${isFavS(tk)?'on':''}" onclick="event.stopPropagation();toggleFavS('${tk}')">★</button><div class="tk">${esc(tk)}</div><div class="cn">${esc(s[1])}</div><div class="pr">—</div><div class="pc" style="color:var(--muted);font-size:11px;margin-top:6px">нет данных</div>`;}
+  });
+  await Promise.all(jobs);
+  const ok=STOCKS.filter(s=>S.stockData[s[0]]).length;
+  if(ok===0)showErr('stocks-err','Не удалось получить данные по акциям. Прокси-сервисы иногда недоступны — попробуйте обновить страницу позже.');
+  else{showErr('stocks-err');stockUpdated(fromCache===ok);}
+  if(S.pendStock){const t=S.pendStock;S.pendStock=null;openStock(t);}
+  renderPortfolio();checkAlerts();
+}
+const YF_RANGES={'1D':['1d','15m'],'1W':['5d','1h'],'1M':['1mo','1d'],'3M':['3mo','1d'],'1Y':['1y','1d']};
+const YF_TTL={'1D':600000,'1W':3600000,'1M':21600000,'3M':43200000,'1Y':86400000};
+async function openStock(t){
+  S.stock=t;savePrefs();
+  document.querySelectorAll('.stock').forEach(x=>x.classList.toggle('sel',x.dataset.t===t));
+  const box=$('#stock-detail');box.style.display='block';
+  box.innerHTML=`<div class="dhead"><div class="av" style="width:40px;height:40px;font-size:13px;background:${avColor(t)}">${t.slice(0,3)}</div><div class="nm">Загрузка…</div></div>`;
+  box.scrollIntoView({behavior:'smooth',block:'start'});
+  try{
+    const [r,i]=YF_RANGES[S.stockRange];
+    const ck='yfchart_'+t+'_'+S.stockRange;
+    let d=cacheGet(ck,YF_TTL[S.stockRange]);
+    if(!d){try{d=await fetchAny(YF+t+'?range='+r+'&interval='+i);cacheSet(ck,d);}
+      catch(e){d=cacheGet(ck,Infinity);if(!d)throw e;}}
+    const res=d.chart.result[0];const m=res.meta;
+    const q=res.indicators.quote[0];
+    const pts=res.timestamp.map((ts,j)=>[ts,q.close[j]]).filter(p=>p[1]!=null);
+    const labels=pts.map(p=>{const dt=new Date(p[0]*1000);
+      return i==='1d'||i==='15m'?dt.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):dt.toLocaleDateString('ru-RU',{day:'2-digit',month:'short'});});
+    const vals=pts.map(p=>pval(p[1]));
+    const per=(pts[pts.length-1][1]/pts[0][1]-1)*100;
+    box.innerHTML=`<div class="dhead">
+      <div class="av" style="width:40px;height:40px;font-size:13px;background:${avColor(t)}">${t.slice(0,3)}</div>
+      <div class="nm">${esc(S.stockData[t]&&S.stockData[t].name||t)}</div><span class="sub">${esc(t)}</span>
+      <span class="star ${isFavS(t)?'on':''}" title="В избранное" style="font-size:20px;cursor:pointer" onclick="toggleFavS('${t}')">★</span>
+      <div class="dprice" style="margin-left:auto">${pfmt(m.regularMarketPrice)} ${chg(per)}</div></div>
+      <div class="ranges">${Object.keys(YF_RANGES).map(rr=>`<button data-r="${rr}" class="${rr===S.stockRange?'active':''}">${rr}</button>`).join('')}</div>
+      <div class="chartbox"><canvas id="cc"></canvas></div>
+      <div class="stats">
+        <div class="stat"><div class="l">Максимум дня</div><div class="v">${pfmt(m.regularMarketDayHigh??m.dayHigh)}</div></div>
+        <div class="stat"><div class="l">Минимум дня</div><div class="v">${pfmt(m.regularMarketDayLow??m.dayLow)}</div></div>
+        <div class="stat"><div class="l">Пред. закрытие</div><div class="v">${pfmt(m.chartPreviousClose)}</div></div>
+        <div class="stat"><div class="l">Биржа</div><div class="v">${esc(m.exchangeName||m.fullExchangeName||'—')}</div></div>
+      </div>`;
+    box.querySelectorAll('.ranges button').forEach(b=>b.onclick=()=>{S.stockRange=b.dataset.r;savePrefs();openStock(t)});
+    drawChart($('#cc'),labels,vals);
+  }catch(e){box.innerHTML=`<div class="dhead"><div class="nm">${esc(t)}</div></div><div class="err">Не удалось загрузить данные Yahoo Finance: ${esc(e.message)}. Попробуйте ещё раз или другую компанию.</div>`;}
+}
+
+/* ---------- СРАВНЕНИЕ МОНЕТ ---------- */
+function renderCmpSelects(){
+  if(!S.crypto.length)return;
+  const opts=S.crypto.map(c=>`<option value="${c.id}">${esc(c.name)} (${esc(c.symbol.toUpperCase())})</option>`).join('');
+  ['#cmp-a','#cmp-b'].forEach(sel=>{$(sel).innerHTML=opts});
+  if(S.crypto.find(c=>c.id===S.cmpA))$('#cmp-a').value=S.cmpA;
+  if(S.crypto.find(c=>c.id===S.cmpB))$('#cmp-b').value=S.cmpB;
+  renderCmpRanges();
+}
+function renderCmpRanges(){
+  $('#cmp-ranges').innerHTML=Object.keys(CG_RANGES).map(r=>`<button data-r="${r}" class="${r===S.cmpRange?'active':''}">${r}</button>`).join('');
+  $('#cmp-ranges').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.cmpRange=b.dataset.r;savePrefs();renderCmpRanges();renderCompare();});
+}
+$('#cmp-a').addEventListener('change',e=>{S.cmpA=e.target.value;savePrefs();renderCompare()});
+$('#cmp-b').addEventListener('change',e=>{S.cmpB=e.target.value;savePrefs();renderCompare()});
+async function renderCompare(){
+  if(!S.crypto.length)return;
+  const a=S.cmpA,b=S.cmpB;
+  if(!a||!b||a===b){showErr('cmp-err','Выберите две разные монеты');return}
+  showErr('cmp-err');
+  const mA=S.crypto.find(c=>c.id===a),mB=S.crypto.find(c=>c.id===b);
+  const nA=mA?mA.name:a,nB=mB?mB.name:b;
+  try{
+    const [da,db]=await Promise.all([getCgChart(a,S.cmpRange),getCgChart(b,S.cmpRange)]);
+    const A=da.prices,B=db.prices;
+    const n=Math.min(A.length,B.length);
+    const a0=A[0][1],b0=B[0][1];
+    const labels=A.slice(0,n).map(p=>{const dt=new Date(p[0]);
+      return CG_RANGES[S.cmpRange]===1?dt.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):dt.toLocaleDateString('ru-RU',{day:'2-digit',month:'short'});});
+    const dA=A.slice(0,n).map(p=>(p[1]/a0-1)*100);
+    const dB=B.slice(0,n).map(p=>(p[1]/b0-1)*100);
+    drawCompare(labels,dA,dB,nA,nB);
+    const pa=dA[dA.length-1],pb=dB[dB.length-1];
+    const win=pa===pb?'Ничья':(pa>pb?esc(nA):esc(nB));
+    $('#cmp-info').innerHTML=`${esc(nA)}: ${chg(pa)} · ${esc(nB)}: ${chg(pb)} — сильнее за период: <b>${win}</b>`;
+  }catch(e){showErr('cmp-err','Не удалось загрузить данные для сравнения: '+esc(e.message))}
+}
+function drawCompare(labels,dA,dB,nA,nB){
+  if(S.cmpChart)S.cmpChart.destroy();
+  S.cmpChart=new Chart($('#cmp-canvas'),{type:'line',data:{labels,datasets:[
+    {label:nA,data:dA,borderColor:'#6d7cff',backgroundColor:'rgba(109,124,255,.10)',fill:true,borderWidth:2,tension:.35,pointRadius:0,pointHoverRadius:5},
+    {label:nB,data:dB,borderColor:'#00d4ff',backgroundColor:'rgba(0,212,255,.06)',fill:false,borderWidth:2,tension:.35,pointRadius:0,pointHoverRadius:5}]},
+  options:{responsive:true,maintainAspectRatio:false,animation:{duration:700,easing:'easeOutQuart'},
+    interaction:{mode:'index',intersect:false},
+    plugins:{legend:{labels:{color:'#e8ecf4',usePointStyle:true,boxWidth:8}},
+      tooltip:{backgroundColor:'#161c2c',borderColor:'rgba(255,255,255,.15)',borderWidth:1,
+        callbacks:{label:c=>' '+c.dataset.label+': '+(c.parsed.y>=0?'+':'')+c.parsed.y.toFixed(1)+'%'}}},
+    scales:{x:{ticks:{color:'#8b94a7',maxTicksLimit:7,font:{size:11}},grid:{display:false}},
+      y:{ticks:{color:'#8b94a7',font:{size:11},callback:v=>(v>0?'+':'')+v.toFixed(0)+'%'},grid:{color:'rgba(255,255,255,.05)'}}}}});
+}
+
+/* ---------- ПОРТФЕЛЬ ---------- */
+function loadPort(){const p=loadJSON('cs_port',[]);S.port=Array.isArray(p)?p:[];}
+function savePort(){if(HAS_LS)try{localStorage.setItem('cs_port',JSON.stringify(S.port))}catch(e){}}
+function fillPortAssets(){
+  if(!S.crypto.length)return;
+  const t=$('#p-type').value;
+  const opts=(t==='c'
+    ?S.crypto.map(c=>[c.id,c.name+' ('+c.symbol.toUpperCase()+')'])
+    :STOCKS.map(s=>[s[0],s[1]+' ('+s[0]+')']))
+    .map(([v,n])=>`<option value="${esc(v)}">${esc(n)}</option>`).join('');
+  $('#p-asset').innerHTML=opts||'<option value="">—</option>';
+}
+$('#p-type').addEventListener('change',fillPortAssets);
+function addPort(){
+  const q=parseFloat($('#p-qty').value);
+  const id=$('#p-asset').value;
+  if(!id||!(q>0)){showErr('port-err','Выберите актив и укажите количество больше нуля');return}
+  showErr('port-err');
+  S.port.push({t:$('#p-type').value,id,q});savePort();
+  $('#p-qty').value='';
+  renderPortfolio();
+}
+$('#p-add').onclick=addPort;
+function delPort(i){S.port.splice(i,1);savePort();renderPortfolio();}
+function getPriceC(id){return S.crypto.find(c=>c.id===id)||S.extra[id]||null}
+function getPriceS(tk){return S.stockData[tk]||cacheGet('stock_'+tk,Infinity)||null}
+async function renderPortfolio(){
+  if(!S.port.length){
+    $('#port-stats').innerHTML='';
+    $('#port-table').innerHTML=`<tr><td style="color:var(--muted);padding:18px 14px">Портфель пуст. Добавьте первую позицию через форму выше — например, 0,01 BTC или 2 акции AAPL.</td></tr>`;
+    renderPortHist();return;
+  }
+  const cIds=[...new Set(S.port.filter(p=>p.t==='c').map(p=>p.id).filter(id=>!getPriceC(id)))];
+  if(cIds.length){
+    let d=cacheGet('pm_'+cIds.join(','),90000);
+    if(!d){try{d=await jget(CG+'/coins/markets?vs_currency=usd&ids='+cIds.join(',')+'&price_change_percentage=24h');cacheSet('pm_'+cIds.join(','),d);}catch(e){d=[]}}
+    (d||[]).forEach(c=>S.extra[c.id]=c);
+  }
+  const sTks=[...new Set(S.port.filter(p=>p.t==='s').map(p=>p.id).filter(tk=>!getPriceS(tk)))];
+  if(sTks.length){
+    await Promise.all(sTks.map(async tk=>{
+      try{const d=await fetchAny(YF+tk+'?range=1d&interval=30m');const m=d.chart.result[0].meta;
+        const data={price:m.regularMarketPrice,prev:m.chartPreviousClose};S.stockData[tk]=data;cacheSet('stock_'+tk,data);}catch(e){}
+    }));
+  }
+  const rows=S.port.map((p,i)=>{
+    let name,sym,price=null,c24=null;
+    if(p.t==='c'){const c=getPriceC(p.id);if(c){name=c.name;sym=c.symbol.toUpperCase();price=c.current_price;c24=c.price_change_percentage_24h;}else{name=p.id;sym='';}}
+    else{const d=getPriceS(p.id);const s=STOCKS.find(x=>x[0]===p.id);name=s?s[1]:p.id;sym=p.id;if(d){price=d.price;c24=d.prev?(d.price/d.prev-1)*100:null;}}
+    const v=price!=null?pval(price)*p.q:null;
+    return {i,name,sym,q:p.q,price,c24,v};
+  });
+  let total=0,prevTotal=0,n=0;
+  rows.forEach(r=>{if(r.v!=null&&r.c24!=null){total+=r.v;prevTotal+=r.v/(1+r.c24/100);n++;}});
+  const tpct=n?((total/prevTotal-1)*100):null;
+  const diff=n?total-prevTotal:null;
+  const usdTotal=(S.cur==='rub'&&rateRub())?total/rateRub():total;
+  let best=null;
+  rows.forEach(r=>{if(r.c24!=null&&(!best||r.c24>best.c24))best=r;});
+  $('#port-stats').innerHTML=`
+    <div class="stat"><div class="l">Всего</div><div class="v">${total?pfmt(total):'—'}</div></div>
+    <div class="stat"><div class="l">Изменение за 24 ч</div><div class="v">${chg(tpct)} ${diff!=null?`<span class="sub">(${diff>=0?'+':''}${fmt(pval(diff))} ${curSym()})</span>`:''}</div></div>
+    <div class="stat"><div class="l">Активов</div><div class="v">${S.port.length}</div></div>
+    <div class="stat"><div class="l">Лидер дня</div><div class="v">${best?esc(best.name)+' '+chg(best.c24):'—'}</div></div>`;
+  $('#port-table').innerHTML=`<tr><th></th><th>Актив</th><th>Кол-во</th><th>Цена</th><th>Стоимость</th><th class="hide-m">24 ч</th></tr>`+
+    rows.map((r,k)=>`<tr style="animation-delay:${k*35}ms">
+      <td><button class="xbtn" title="Удалить" onclick="delPort(${r.i})">✕</button></td>
+      <td><span class="nm2">${esc(r.name)}</span> <span class="sub">${esc(r.sym)}</span></td>
+      <td>${r.q>=1?fmt(r.q,r.q>=1000?0:2):String(r.q)}</td>
+      <td>${r.price!=null?pfmt(r.price):'—'}</td>
+      <td>${r.v!=null?pfmt(r.v):'—'}</td>
+      <td class="hide-m">${chg(r.c24)}</td></tr>`).join('');
+  portSnapshot(usdTotal);renderPortHist();
+}
+
+/* ---------- ВАЛЮТЫ ---------- */
+async function loadCurrency(){
+  try{
+    await ensureRates();
+    if(!S.rates)throw new Error('источник недоступен');
+    setUpdated('· курсы валют');showErr('cur-err');
+    const opts=Object.keys(CURRENCIES).filter(c=>S.rates[c]).map(c=>`<option value="${c}">${c} — ${CURRENCIES[c]}</option>`).join('');
+    $('#c-from').innerHTML=opts;$('#c-to').innerHTML=opts;
+    $('#c-from').value=S.cFrom;$('#c-to').value=S.cTo;
+    convert();renderCurTable();
+  }catch(e){showErr('cur-err','Не удалось загрузить курсы валют: '+e.message)}
+}
+function convert(){
+  if(!S.rates)return;
+  const a=parseFloat($('#c-amt').value)||0;
+  const f=$('#c-from').value,t=$('#c-to').value;S.cFrom=f;S.cTo=t;
+  const res=a/S.rates[f]*S.rates[t];
+  const rate=S.rates[t]/S.rates[f];
+  $('#c-res').textContent=fmt(res,Math.abs(res)>=1000?2:4)+' '+t;
+  $('#c-rate').textContent=`1 ${f} = ${fmt(rate,rate<0.01?6:4)} ${t}`;
+}
+function renderCurTable(){
+  const base=['RUB','EUR','CNY','GBP','KZT','TRY','JPY','AED'];
+  $('#cur-table').innerHTML=`<tr><th>Валюта</th><th>За 1 USD</th><th>За 1 RUB</th></tr>`+
+    base.filter(c=>S.rates[c]).map((c,i)=>`<tr style="animation-delay:${i*40}ms">
+      <td><b>${c}</b> — ${CURRENCIES[c]}</td>
+      <td>${fmt(S.rates[c],S.rates[c]<1?4:2)}</td>
+      <td>${fmt(S.rates[c]/(S.rates.RUB||1),S.rates[c]/S.rates.RUB<0.01?6:4)}</td></tr>`).join('');
+}
+['c-amt','c-from','c-to'].forEach(id=>$('#'+id).addEventListener('input',convert));
+$('#c-to').addEventListener('change',convert);
+$('#c-swap').onclick=()=>{const f=$('#c-from').value;$('#c-from').value=$('#c-to').value;$('#c-to').value=f;convert();};
+
+/* ---------- АЛЕРТЫ ---------- */
+function loadAlerts(){S.alerts=loadJSON('cs_alerts',[])}
+function saveAlerts(){if(HAS_LS)try{localStorage.setItem('cs_alerts',JSON.stringify(S.alerts))}catch(e){}}
+function fillAlertsAssets(){
+  const sel=$('#a-asset');if(!sel)return;
+  const t=$('#a-type').value,cur=sel.value;
+  if(t==='c')sel.innerHTML=S.crypto.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  else sel.innerHTML=STOCKS.map(s=>`<option value="${s[0]}">${esc(s[1])}</option>`).join('');
+  if(cur&&[...sel.options].some(o=>o.value===cur))sel.value=cur;
+}
+function renderAlertsUI(){
+  if(!S._aBound){S._aBound=true;
+    $('#a-type').addEventListener('change',fillAlertsAssets);
+    $('#a-add').onclick=addAlert;
+  }
+  if(!$('#a-asset').options.length)fillAlertsAssets();
+  renderAlertsList();
+}
+function renderAlertsList(){
+  const el=$('#a-list');if(!el)return;
+  if(!S.alerts.length){el.innerHTML='<div class="updated" style="padding:0">Алертов пока нет. Выберите актив, условие и целевую цену — приложение напомнит, когда цена её достигнет.</div>';return}
+  el.innerHTML=S.alerts.map(a=>`<div class="arow">
+    <div style="flex:1;min-width:0"><span class="nm2">${esc(a.name)}</span> <span class="sub">${a.dir==='up'?'выше':'ниже'} ${pfmt(a.price)}</span>${a.trig?' <span class="sub" style="color:#22c55e">· сработал</span>':''}</div>
+    <button class="xbtn" title="Удалить" onclick="delAlert(${a.id})">✕</button></div>`).join('');
+}
+function addAlert(){
+  const t=$('#a-type').value,aid=$('#a-asset').value,dir=$('#a-dir').value;
+  const q=parseFloat($('#a-price').value);
+  if(!aid||!(q>0)){showToast('Алерты','Укажите целевую цену — число больше нуля');return}
+  const usd=(S.cur==='rub'&&rateRub())?q/rateRub():q;
+  const nm=t==='c'?((S.crypto.find(c=>c.id===aid)||{}).name||aid):((STOCKS.find(x=>x[0]===aid)||[])[1]||aid);
+  S.alerts.push({id:Date.now(),t,aid,dir,price:usd,name:nm,trig:false});
+  saveAlerts();renderAlertsList();$('#a-price').value='';
+  if('Notification' in window&&Notification.permission==='default')Notification.requestPermission();
+  showToast('Алерты',nm+': напомнить, когда будет '+(dir==='up'?'выше ':'ниже ')+pfmt(usd));
+}
+function delAlert(id){S.alerts=S.alerts.filter(a=>a.id!==id);saveAlerts();renderAlertsList()}
+let toastTimer=null;
+function showToast(title,msg){
+  const t=$('#toast');if(!t)return;
+  t.innerHTML=`<div class="tt">${esc(title)}</div><div>${esc(msg)}</div>`;
+  t.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),8000);
+  t.onclick=()=>t.classList.remove('show');
+}
+function checkAlerts(){
+  if(!S.alerts)return;
+  let changed=false;
+  S.alerts.forEach(a=>{
+    if(a.trig)return;
+    let p=null;
+    if(a.t==='c'){const c=getPriceC(a.aid);if(c)p=c.current_price}
+    else{const d=S.stockData[a.aid];if(d)p=d.price}
+    if(p==null)return;
+    if((a.dir==='up'&&p>=a.price)||(a.dir==='down'&&p<=a.price)){
+      a.trig=true;changed=true;
+      const msg=(a.t==='c'?'Цена ':'Акция ')+a.name+' '+(a.dir==='up'?'выросла до ':'упала до ')+pfmt(a.price);
+      showToast('🔔 Алерт сработал',msg);
+      if('Notification' in window&&Notification.permission==='granted'){try{new Notification('CryptoScope',{body:msg,icon:'icon-192.png'})}catch(e){}}
+    }
+  });
+  if(changed){saveAlerts();renderAlertsList()}
+}
+
+/* ---------- ИСТОРИЯ ПОРТФЕЛЯ ---------- */
+function portSnapshot(usdTotal){
+  if(!HAS_LS||!(usdTotal>0))return;
+  let h=loadJSON('cs_porthist',[]);
+  const now=Date.now();
+  if(h.length&&now-h[h.length-1].t<6*3600*1000)return;
+  h.push({t:now,v:usdTotal});
+  while(h.length>120)h.shift();
+  try{localStorage.setItem('cs_porthist',JSON.stringify(h))}catch(e){}
+}
+function renderPortHist(){
+  const box=$('#port-hist-box');if(!box)return;
+  const h=loadJSON('cs_porthist',[]);
+  if(!h.length)return;
+  box.style.display='block';
+  if(h.length<2){$('#port-hist-note').textContent='Первый замер сделан — график появится после следующего автоматического замера (через несколько часов).';return}
+  $('#port-hist-note').textContent='Замеры стоимости делаются автоматически каждые несколько часов (хранятся последние ~30 дней).';
+  const labels=h.map(p=>new Date(p.t).toLocaleDateString('ru-RU',{day:'2-digit',month:'short'}));
+  const vals=h.map(p=>pval(p.v));
+  if(S.histChart)S.histChart.destroy();
+  const up=vals[vals.length-1]>=vals[0];const col=up?'#22c55e':'#ef4444';
+  S.histChart=new Chart($('#port-hist-canvas'),{type:'line',data:{labels,datasets:[{data:vals,borderColor:col,borderWidth:2,fill:true,backgroundColor:col+'22',tension:.35,pointRadius:2,pointHoverRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'#161c2c',borderColor:'rgba(255,255,255,.15)',borderWidth:1,callbacks:{label:c=>curSym()+fmt(c.parsed.y)}}},
+    scales:{x:{ticks:{color:'#8b94a7',maxTicksLimit:6,font:{size:10}},grid:{display:false}},y:{ticks:{color:'#8b94a7',font:{size:10}},grid:{color:'rgba(255,255,255,.05)'}}}}});
+}
+
+/* ---------- ЗАПУСК ---------- */
+pruneCache();restorePrefs();updCurTgl();loadFavs();loadPort();loadAlerts();renderAlertsUI();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+ensureRates().then(()=>{if(S.cur==='rub')rerenderAll();});
+loadCrypto();loadStocks();loadCurrency();
+setInterval(loadCrypto,60000);
+setInterval(loadStocks,600000);
+</script>
+</body>
+</html>
